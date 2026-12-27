@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光电赛小车 · 电脑控制</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#efe6d6;color:#1d2a24;font:15px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background-image:radial-gradient(#d7cbb6 1px,transparent 1px);background-size:18px 18px}
+main{max-width:1100px;margin:0 auto;padding:22px 16px 40px}
+a{color:#1d2a24}
+h1{margin:8px 0 6px;font-size:28px}
+.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.panel{margin-top:14px;padding:16px;border:2px solid #1d2a24;background:#fffaf1;box-shadow:5px 5px 0 #1d2a24}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;color:#1d2a24;background:#fff;border:2px solid #1d2a24;border-radius:0;padding:8px 12px}
+button:enabled{cursor:pointer;background:#f7c948}
+button:disabled{opacity:.45}
+button.danger{background:#e25b45;color:#fff}
+#status{min-height:24px;margin:10px 0;font-weight:600}
+.jog-board,.drive-pad{display:grid;gap:8px}
+.jog-board{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+.drive-pad{grid-template-columns:repeat(3,minmax(0,110px));margin:12px 0}
+.jog-card{padding:10px;border:2px solid #1d2a24;background:#fff}
+.jog-card h3{margin:0 0 6px}
+.log{min-height:140px;max-height:240px;overflow:auto;padding:10px;border:2px solid #1d2a24;background:#1d2a24;color:#f4efe4;white-space:pre-wrap;overflow-wrap:anywhere}
+small{display:block;margin-top:8px;color:#3d4d45}
+@media(max-width:720px){.jog-board{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <a href="index.html">返回入口</a>
+      <h1>电脑网页版</h1>
+    </div>
+    <a href="mobile.html">改用手机网页版</a>
+  </div>
+  <section class="panel">
+    <div class="tools">
+      <button id="usb">USB 连接车板</button>
+      <button id="ble">蓝牙连接车板</button>
+      <button id="ready" disabled>放开驱动</button>
+      <button id="halt" class="danger" disabled>全部停车</button>
+      <button id="disconnect" disabled>断开并停机</button>
+    </div>
+    <p id="status" role="status">请用 Chrome 或 Edge。USB 选 CH340，蓝牙选 RoboNexus-Car。</p>
+    <h2>单轮点动</h2>
+    <p>雷达端是车头。左前 M4，右前 M3，左后 M2，右后 M1。</p>
+    <div class="jog-board">
+      <article class="jog-card"><h3>左前 · M4</h3><div class="tools"><button data-jog="frontLeft" data-dir="front" disabled>向车头滚</button><button data-jog="frontLeft" data-dir="rear" disabled>向车尾滚</button></div></article>
+      <article class="jog-card"><h3>右前 · M3</h3><div class="tools"><button data-jog="frontRight" data-dir="front" disabled>向车头滚</button><button data-jog="frontRight" data-dir="rear" disabled>向车尾滚</button></div></article>
+      <article class="jog-card"><h3>左后 · M2</h3><div class="tools"><button data-jog="rearLeft" data-dir="front" disabled>向车头滚</button><button data-jog="rearLeft" data-dir="rear" disabled>向车尾滚</button></div></article>
+      <article class="jog-card"><h3>右后 · M1</h3><div class="tools"><button data-jog="rearRight" data-dir="front" disabled>向车头滚</button><button data-jog="rearRight" data-dir="rear" disabled>向车尾滚</button></div></article>
+    </div>
+    <h2>整车短时点动</h2>
+    <div class="tools">
+      <label for="level">指令力度</label>
+      <select id="level">
+        <option value="45" selected>低速 45</option>
+        <option value="80">标准 80</option>
+        <option value="90">较强 90</option>
+      </select>
+      <small>每次约 0.4 秒后自动停车。</small>
+    </div>
+    <div class="drive-pad">
+      <button data-drive="fl" disabled>左前斜</button>
+      <button data-drive="f" disabled>前进</button>
+      <button data-drive="fr" disabled>右前斜</button>
+      <button data-drive="l" disabled>左移</button>
+      <button data-drive="s" class="danger" disabled>停车</button>
+      <button data-drive="r" disabled>右移</button>
+      <button data-drive="bl" disabled>左后斜</button>
+      <button data-drive="b" disabled>后退</button>
+      <button data-drive="br" disabled>右后斜</button>
+    </div>
+    <div class="tools">
+      <button data-drive="ccw" disabled>原地左转</button>
+      <button data-drive="cw" disabled>原地右转</button>
+    </div>
+    <pre id="log" class="log" aria-label="车板回执"></pre>
+    <small>电源插 BAT，不要插 DCOUT。第一次点动把轮子架空。页面切到后台会自动停车。</small>
+  </section>
+</main>
+<script src="car-link.js"></script>
+<script>
+const statusEl = document.getElementById('status');
+const logEl = document.getElementById('log');
+const link = new CarControl.CarLink(
+  text => { statusEl.textContent = text; refresh(); },
+  text => { logEl.textContent = (logEl.textContent + text).slice(-12000); logEl.scrollTop = logEl.scrollHeight; }
+);
+let pulseTimer = null;
+
+function refresh() {
+  const connected = link.connected();
+  document.getElementById('usb').disabled = connected || !('serial' in navigator);
+  document.getElementById('ble').disabled = connected || !navigator.bluetooth;
+  document.getElementById('ready').disabled = !connected;
+  document.getElementById('halt').disabled = !connected;
+  document.getElementById('disconnect').disabled = !connected;
+  const motion = link.motionReady() && !pulseTimer;
+  for (const button of document.querySelectorAll('[data-jog],[data-drive]')) {
+    if (button.dataset.drive === 's') button.disabled = !connected;
+    else button.disabled = !motion;
+  }
+}
+
+async function connect(kind) {
+  logEl.textContent = '';
+  try {
+    if (kind === 'usb') await link.connectUsb();
+    else await link.connectBle();
+    refresh();
+  } catch (error) {
+    statusEl.textContent = error.name === 'NotFoundError' ? '没有选中设备。' : error.message;
+    refresh();
+  }
+}
+
+document.getElementById('usb').onclick = () => connect('usb');
+document.getElementById('ble').onclick = () => connect('ble');
+document.getElementById('ready').onclick = async () => {
+  try { await link.prepareDrive(); }
+  catch (error) { statusEl.textContent = error.message; }
+  refresh();
+};
+document.getElementById('halt').onclick = () => link.stop().catch(error => { statusEl.textContent = error.message; });
+document.getElementById('disconnect').onclick = async () => { await link.disconnect(); refresh(); };
+
+for (const button of document.querySelectorAll('[data-jog]')) {
+  button.onclick = () => link.send(CarControl.wheelJogCommand(button.dataset.jog, button.dataset.dir))
+    .catch(error => { statusEl.textContent = '点动指令发送失败：' + error.message; });
+}
+for (const button of document.querySelectorAll('[data-drive]')) {
+  button.onclick = async () => {
+    if (button.dataset.drive === 's') {
+      clearTimeout(pulseTimer); pulseTimer = null;
+      await link.stop();
+      refresh();
+      return;
+    }
+    if (pulseTimer || !link.motionReady()) return;
+    const command = CarControl.driveCommand(CarControl.DRIVE_VECTORS[button.dataset.drive], Number(document.getElementById('level').value));
+    try {
+      await link.send(command);
+      pulseTimer = setTimeout(async () => {
+        pulseTimer = null;
+        try { await link.stop(); } catch (error) { statusEl.textContent = error.message; }
+        refresh();
+      }, 400);
+      refresh();
+    } catch (error) {
+      statusEl.textContent = '运动指令发送失败：' + error.message;
+    }
+  };
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && link.connected()) link.stop().catch(() => {});
+});
+refresh();
+</script>
+</body>
+</html>

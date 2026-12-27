@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>光电赛小车 · 手机蓝牙操控</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:#1b2420;color:#f3efe6;font:16px/1.4 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+body{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+main{max-width:520px;margin:0 auto}
+h1{margin:0 0 6px;font-size:26px}
+.hint{margin:0 0 12px;color:#c9d2c8;font-size:13px}
+#status{min-height:52px;margin:0 0 12px;padding:10px 12px;background:#27332d;border:2px solid #e2b84a}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button,select{font:inherit;border:0;border-radius:16px}
+button{min-height:54px;padding:10px 12px;background:#e2b84a;color:#1b2420;font-weight:700}
+button:disabled{opacity:.38}
+button.hold{background:#f7f1e4;min-height:82px;font-size:22px;touch-action:none;user-select:none}
+button.hold.active{background:#7dcea0}
+button.danger{background:#d4533e;color:#fff;min-height:70px;font-size:24px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 8px}
+select{width:48%;min-height:46px;padding:8px 10px;background:#f7f1e4;color:#1b2420}
+#log{margin:12px 0 0;min-height:72px;max-height:120px;overflow:auto;padding:10px;background:#121916;color:#d7e0d6;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,Consolas,monospace}
+h1{font-size:23px}small{color:#e2b84a;font:600 14px monospace}
+#status{margin:10px 0;border-radius:12px;border:1px solid #526459;min-height:42px;font-size:14px}
+button{min-height:46px;border-radius:12px;touch-action:manipulation}
+button.hold{font-size:15px;min-height:clamp(54px,10svh,88px);padding:4px;-webkit-touch-callout:none}
+.hold b{display:block;font:26px/1.1 sans-serif}button.danger{font-size:20px;min-height:54px}
+details{padding:12px 0;font-size:14px;color:#c9d2c8}#log{min-height:38px}
+</style>
+</head>
+<body>
+
+<main>
+  <h1>光电赛小车 <small> / BLE</small></h1>
+  <p class="hint">雷达为前 · 按住行驶，松手停车 · 单次最多 3 秒</p>
+  <div class="tools"><button id="ble">连接蓝牙</button><button id="ready" disabled>启用驱动</button></div>
+  <p id="status" role="status">请先断开电脑端，再选 RoboNexus-Car。</p>
+  <label>驱动力<select id="level"><option value="40">40 · 低档</option><option value="60" selected>60 · 标准</option><option value="80">80 · 高档</option></select></label>
+  <div class="pad" aria-label="方向">
+<button class="hold" data-drive="fl" disabled><b>↖</b>左前</button><button class="hold" data-drive="f" disabled><b>↑</b>前进</button><button class="hold" data-drive="fr" disabled><b>↗</b>右前</button><button class="hold" data-drive="l" disabled><b>←</b>左移</button><button id="halt" class="danger" disabled>停车</button><button class="hold" data-drive="r" disabled><b>→</b>右移</button><button class="hold" data-drive="bl" disabled><b>↙</b>左后</button><button class="hold" data-drive="b" disabled><b>↓</b>后退</button><button class="hold" data-drive="br" disabled><b>↘</b>右后</button></div><div class="row"><button class="hold" data-drive="ccw" disabled><b>↶</b>左转</button><button class="hold" data-drive="cw" disabled><b>↷</b>右转</button>
+  </div>
+  <div class="tools" style="margin:10px 0"><button id="lock" disabled>停机锁定</button><button id="disconnect" disabled>断开连接</button></div>
+  <details><summary>前轮对照测试 · 请先架空四轮</summary>
+    <p>每次点动 250 毫秒，固定 80 档。等轮子停稳再测下一项。回执仅表示车板收到指令。</p>
+    <div class="tools">
+      <button data-test="M4 F" disabled>左前向前</button><button data-test="M3 R" disabled>右前向前</button>
+      <button data-test="M4 R" disabled>左前向后</button><button data-test="M3 F" disabled>右前向后</button>
+    </div>
+  </details>
+  <pre id="log" aria-label="车板回执"></pre>
+</main>
+<script src="car-link.js?v=4"></script>
+<script>
+const $=id=>document.getElementById(id), log=$('log'), statusEl=$('status');
+let armed=false, busy=false, active=null, timer, testing=false, generation=0;
+const link=new CarControl.CarLink(text=>{
+  if(!link.connected() || !link.motionReady() && armed || /超时|发送中断/.test(text)) {
+    armed=false;
+    if(active) release();
+  }
+  statusEl.textContent=link.motionReady()&&!armed&&!busy?'已连接，确认四周安全后点「启用驱动」。':text;
+  refresh();
+},text=>{ log.textContent=(log.textContent+text).slice(-2600); log.scrollTop=log.scrollHeight; });
+function refresh(){
+  const connected=link.connected();
+  $('ble').disabled=connected||busy||!navigator.bluetooth;
+  $('ready').disabled=!connected||busy||armed;
+  for(const id of ['lock','disconnect','halt']) $(id).disabled=!connected;
+  for(const el of document.querySelectorAll('[data-drive],[data-test]'))
+    el.disabled=!armed||!link.motionReady()||busy||testing||(active && el!==active);
+}
+function error(e){statusEl.textContent=e.message; }
+function release(){
+  clearTimeout(timer);
+  active?.classList.remove('active');
+  active=null; testing=false;
+  link.stop().catch(error);
+  refresh();
+}
+function cancel(){generation++; armed=false; release();}
+$('ble').onclick=async()=>{
+  busy=true; refresh(); log.textContent='';
+  try{await link.connectBle();}
+  catch(e){await link.disconnect(); error(e);}
+  finally{busy=false;refresh();}
+};
+$('ready').onclick=async()=>{
+  const id=++generation;
+  busy=true;refresh();
+  try{
+    await link.stop();
+    if(id!==generation)return;
+    await link.prepareDrive();
+    armed=id===generation && link.motionReady() && !document.hidden;
+  }catch(e){error(e);}
+  finally{busy=false; refresh();}
+};
+$('halt').onpointerdown=()=>{if(busy)cancel();else release();};
+$('halt').onclick=e=>{if(!e.detail)cancel();};
+$('lock').onclick=()=>{cancel();link.holdStm32().catch(error);};
+$('disconnect').onclick=()=>{cancel();link.disconnect().catch(error);};
+for(const btn of document.querySelectorAll('[data-drive]')){
+  btn.oncontextmenu=e=>e.preventDefault();
+  btn.onpointerdown=e=>{
+    if(!armed||busy||testing||active||!e.isPrimary||e.button!==0)return;
+    e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
+    active=btn;btn.classList.add('active');
+    link.startHold(CarControl.DRIVE_VECTORS[btn.dataset.drive],Number($('level').value));
+    timer=setTimeout(release,3000);
+    refresh();
+  };
+  btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=()=>{if(active===btn)release();};
+  btn.onpointermove=e=>{if(active===btn&&!btn.contains(document.elementFromPoint(e.clientX,e.clientY)))release();};
+}
+for(const btn of document.querySelectorAll('[data-test]')){
+  btn.onclick=()=>{
+    if(!armed||active||testing||busy)return;
+    testing=true;refresh();
+    link.send('J '+btn.dataset.test+' 250').catch(error);
+    timer=setTimeout(release,480);
+  };
+}
+window.addEventListener('blur',cancel);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
+window.addEventListener('pagehide',()=>{cancel();link.disconnect().catch(error);});
+refresh();
+if(!navigator.bluetooth)statusEl.textContent='此浏览器不支持网页蓝牙。安卓请用 Chrome，iPhone 可试 Bluefy。';
+</script></body></html>

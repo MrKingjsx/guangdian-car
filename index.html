@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光电赛小车</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#efe6d6;color:#1d2a24;font:16px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+body{background-image:radial-gradient(#d7cbb6 1px,transparent 1px);background-size:18px 18px}
+main{max-width:920px;margin:0 auto;padding:28px 18px 48px}
+.mark{display:inline-block;padding:4px 10px;border:2px solid #1d2a24;background:#f7c948;font-weight:700;letter-spacing:.08em}
+h1{margin:14px 0 8px;font-size:clamp(32px,6vw,52px);line-height:1.1}
+.lead{margin:0 0 22px;max-width:38em;color:#3d4d45}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{display:block;padding:18px 18px 16px;border:2px solid #1d2a24;background:#fffaf1;color:inherit;text-decoration:none;box-shadow:6px 6px 0 #1d2a24}
+.card:focus-visible,.card:hover{transform:translate(-1px,-1px);box-shadow:8px 8px 0 #1d2a24}
+.card h2{margin:0 0 8px;font-size:24px}
+.card p{margin:0;color:#3d4d45}
+.card .go{display:inline-block;margin-top:14px;padding:6px 10px;background:#1d2a24;color:#f7c948;font-weight:700}
+.note{margin:22px 0 0;padding:14px 16px;border:2px dashed #1d2a24;background:#fffaf1}
+.note p{margin:0 0 8px}
+.note p:last-child{margin:0}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.card{box-shadow:4px 4px 0 #1d2a24}}
+</style>
+</head>
+<body>
+<main>
+  <div class="mark">第十五届光电赛</div>
+  <h1>光电赛小车</h1>
+  <p class="lead">这是麦轮底盘的调试控制页。电脑页可用 USB 或蓝牙，手机页用蓝牙按住方向键开车。比赛仍走车上自主程序，本页只给现场调试用。</p>
+  <div class="grid">
+    <a class="card" href="desktop.html">
+      <h2>电脑网页版</h2>
+      <p>Chrome 或 Edge。USB 连接 CH340，或蓝牙连接 RoboNexus-Car。可点动单轮、短时整车运动，并查看车板回执。</p>
+      <span class="go">打开电脑控制页</span>
+    </a>
+    <a class="card" href="mobile.html">
+      <h2>手机网页版</h2>
+      <p>用手机蓝牙连接 RoboNexus-Car。按住前进、后退、横移或转向，松手立即停车。安卓请用 Chrome。</p>
+      <span class="go">打开手机控制页</span>
+    </a>
+  </div>
+  <div class="note">
+    <p>轮子要转，电池必须接 BAT，Switch 打开。只插 USB 时车板能连上，电机没有动力。</p>
+    <p>网页蓝牙需要 HTTPS。本站部署在 GitHub Pages 后即可用手机打开。iPhone 自带 Safari 不能用网页蓝牙。</p>
+    <p>第一次开车请把场地清空，先低速短按。上次地面试转出现过边转边平移，方向映射还要再核对。</p>
+  </div>
+</main>
+</body>
+</html>
