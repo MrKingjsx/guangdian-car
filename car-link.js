@@ -13,7 +13,7 @@ function driveCommand(vector, level) {
   const [forward, sideways, rotation] = vector;
   const largestWheel = Math.abs(forward) + Math.abs(sideways) + Math.abs(rotation);
   if (!Number.isFinite(largestWheel) || !largestWheel || !Number.isFinite(level) || level <= 0) return 'S';
-  level = Math.min(80, level);
+  level = Math.min(100, level);
   const firmwareAxes = [-sideways, -forward, rotation];
   return 'V ' + firmwareAxes.map(axis => Math.trunc(axis * level / largestWheel)).join(' ');
 }
