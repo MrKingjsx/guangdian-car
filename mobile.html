@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>光电赛小车 · 手机蓝牙操控</title>
+<title>光电赛小车 · 八向摇杆</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:#1b2420;color:#f3efe6;font:16px/1.4 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
@@ -19,8 +19,6 @@ button:disabled{opacity:.38}
 button.hold{background:#f7f1e4;min-height:82px;font-size:22px;touch-action:none;user-select:none}
 button.hold.active{background:#7dcea0}
 button.danger{background:#d4533e;color:#fff;min-height:70px;font-size:24px}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 8px}
 select{width:48%;min-height:46px;padding:8px 10px;background:#f7f1e4;color:#1b2420}
 #log{margin:12px 0 0;min-height:72px;max-height:120px;overflow:auto;padding:10px;background:#121916;color:#d7e0d6;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,Consolas,monospace}
@@ -30,18 +28,43 @@ button{min-height:46px;border-radius:12px;touch-action:manipulation}
 button.hold{font-size:15px;min-height:clamp(54px,10svh,88px);padding:4px;-webkit-touch-callout:none}
 .hold b{display:block;font:26px/1.1 sans-serif}button.danger{font-size:20px;min-height:54px}
 details{padding:12px 0;font-size:14px;color:#c9d2c8}#log{min-height:38px}
+
+body{overscroll-behavior:none;background:radial-gradient(ellipse at 50% 35%,#233a31,#111c19 75%)}
+#status{min-height:56px;display:flex;align-items:center;padding:6px 12px;margin:8px 0}
+#level{width:40%;min-height:40px}
+#direction{color:#9fe1bd;font-weight:bold}
+#stick{width:min(84vw,42svh,348px);aspect-ratio:1;position:relative;margin:8px auto 14px;touch-action:none;user-select:none;-webkit-touch-callout:none;border-radius:50%;background:radial-gradient(circle,#0b1714 0 20%,#345448 20.5% 21%,#192c26 21.5% 34%,#385248 34.5% 35%,#15251f 35.5% 49%,#314c40 49.5% 50%,#22382f 50.5% 68%,#41584b 68.5% 69%,#131f19 69.5%);box-shadow:0 6px 20px #0004,inset 0 0 0 1px #688171}
+#stick>*{position:absolute;pointer-events:none}
+#stick span{left:50%;top:50%;color:#b4cbbf;font:bold clamp(18px,3.6svh,28px)/1 sans-serif;transform:translate(-50%,-50%) rotate(var(--angle)) translateY(calc(-1 * var(--r)))}
+#stick{--r:min(34vw,17svh,141px)}
+#stick span.selected{color:#ffd766;text-shadow:0 0 14px #ffcf55}
+#knob{inset:34%;border-radius:50%;background:radial-gradient(circle at 40% 30%,#54675e,#2f443c 67%);border:2px solid #859c90;box-shadow:0 7px 12px #0007,inset 0 0 0 5px #0002;display:grid;place-items:center;font-size:13px;color:#e3eee8}
+#stick.live #knob{color:#1b2420;background:radial-gradient(circle at 40% 30%,#ffe59e,#e2b84a 68%);border-color:#ffe397;font-weight:bold}
+.row{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:9px}
+.row button.hold{min-height:52px;color:#e7f3ed;background:#31483e;border:1px solid #536e60}
+.row button.hold.active{background:#7dcea0;color:#13261b}
+.row b{display:inline;font-size:20px;margin-right:4px}
+#halt{background:#d74d39}
+#disconnect,#lock{background:transparent;color:#d7e0d6;border:1px solid #5c7768}
+@media(max-height:520px) and (orientation:landscape){
+main{max-width:900px;padding-right:46vw}#stick{position:fixed;right:3vw;top:50%;transform:translateY(-50%);margin:0;width:min(40vw,85svh);--r:min(16vw,34svh)}.hint{font-size:11px;margin-bottom:4px}
+}
 </style>
 </head>
 <body>
 
 <main>
-  <h1>光电赛小车 <small> / BLE</small></h1>
-  <p class="hint">雷达为前 · 按住行驶，松手停车 · 单次最多 3 秒</p>
+  <h1>光电赛小车 <small> / BLE  08</small></h1>
+  <p class="hint">雷达为前 · 从圆心推向箭头，松手停车 · 限时 3 秒</p>
   <div class="tools"><button id="ble">连接蓝牙</button><button id="ready" disabled>启用驱动</button></div>
   <p id="status" role="status">请先断开电脑端，再选 RoboNexus-Car。</p>
-  <label>驱动力<select id="level"><option value="40">40 · 低档</option><option value="60" selected>60 · 标准</option><option value="80">80 · 高档</option></select></label>
-  <div class="pad" aria-label="方向">
-<button class="hold" data-drive="fl" disabled><b>↖</b>左前</button><button class="hold" data-drive="f" disabled><b>↑</b>前进</button><button class="hold" data-drive="fr" disabled><b>↗</b>右前</button><button class="hold" data-drive="l" disabled><b>←</b>左移</button><button id="halt" class="danger" disabled>停车</button><button class="hold" data-drive="r" disabled><b>→</b>右移</button><button class="hold" data-drive="bl" disabled><b>↙</b>左后</button><button class="hold" data-drive="b" disabled><b>↓</b>后退</button><button class="hold" data-drive="br" disabled><b>↘</b>右后</button></div><div class="row"><button class="hold" data-drive="ccw" disabled><b>↶</b>左转</button><button class="hold" data-drive="cw" disabled><b>↷</b>右转</button>
+  <label>驱动力 <output id="direction">待机</output><select id="level"><option value="40">40 · 低档</option><option value="60" selected>60 · 标准</option><option value="80">80 · 高档</option></select></label>
+  <div id="stick" role="group" aria-label="八向摇杆，从圆心向外拖动，回中停车">
+    <div id="knob">待机</div>
+  </div>
+  <div class="row"><button class="hold" data-drive="ccw" disabled><b>↶</b>左转</button>
+    <button id="halt" class="danger" disabled>停车</button>
+    <button class="hold" data-drive="cw" disabled><b>↷</b>右转</button>
   </div>
   <div class="tools" style="margin:10px 0"><button id="lock" disabled>停机锁定</button><button id="disconnect" disabled>断开连接</button></div>
   <details><summary>前轮对照测试 · 请先架空四轮</summary>
@@ -57,6 +80,54 @@ details{padding:12px 0;font-size:14px;color:#c9d2c8}#log{min-height:38px}
 <script>
 const $=id=>document.getElementById(id), log=$('log'), statusEl=$('status');
 let armed=false, busy=false, active=null, timer, testing=false, generation=0;
+const stick=$('stick'), knob=$('knob');
+const keys=['f','fr','r','br','b','bl','l','fl'];
+const names=['前进','右前','右移','右后','后退','左后','左移','左前'];
+const marks=keys.map((key,i)=>{
+  const m=document.createElement('span');
+  m.textContent='↑'; m.style.setProperty('--angle',i*45+'deg');stick.appendChild(m);return m;
+});
+let pointer=null, sector=-1, deadline=0;
+function showDirection(i,x=0,y=0){
+  sector=i;
+  marks.forEach((m,j)=>m.classList.toggle('selected',i===j));
+  knob.style.transform='translate('+x+'px,'+y+'px)';
+  knob.textContent=i<0?(armed?'推杆':'待机'):names[i];
+  $('direction').textContent=i<0?(armed?'回中':'待机'):names[i];
+}
+function chooseSector(dx,dy,r,last){
+  if(Math.hypot(dx,dy)<r*(last<0?0.24:0.17))return -1;
+  const angle=(Math.atan2(dx,-dy)*180/Math.PI+360)%360;
+  if(last>=0 && Math.abs((angle-last*45+540)%360-180)<28)return last;
+  return Math.round(angle/45)%8;
+}
+function moveStick(e){
+  if(active!==stick||e.pointerId!==pointer)return;
+  if(performance.now()>=deadline || !armed || !link.motionReady()){release();return;}
+  const rect=stick.getBoundingClientRect(), r=rect.width/2;
+  const dx=e.clientX-rect.left-r, dy=e.clientY-rect.top-r;
+  const dist=Math.hypot(dx,dy);
+  if(dist>1.35*r){release();return;}
+  const i=chooseSector(dx,dy,r,sector), prev=sector;
+  const scale=i<0?0:Math.min(1,0.62*r/dist);
+  showDirection(i,dx*scale,dy*scale);
+  if(i===prev)return;
+  if(prev>=0)link.stop().catch(error);
+  if(i>=0)link.startHold(CarControl.DRIVE_VECTORS[keys[i]],Number($('level').value));
+}
+stick.oncontextmenu=e=>e.preventDefault();
+stick.onpointerdown=e=>{
+  if(!armed||!link.motionReady()||active||busy||testing||!e.isPrimary||e.button!==0)return;
+  const rect=stick.getBoundingClientRect(), r=rect.width/2;
+  if(Math.hypot(e.clientX-rect.left-r,e.clientY-rect.top-r)>r*0.38)return;
+  e.preventDefault();stick.setPointerCapture(e.pointerId);
+  pointer=e.pointerId;active=stick;deadline=performance.now()+3000;
+  timer=setTimeout(release,3000);refresh();
+};
+stick.onpointermove=moveStick;
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
+  if(active===stick&&e.pointerId===pointer)release();
+};
 const link=new CarControl.CarLink(text=>{
   if(!link.connected() || !link.motionReady() && armed || /超时|发送中断/.test(text)) {
     armed=false;
@@ -67,6 +138,9 @@ const link=new CarControl.CarLink(text=>{
 },text=>{ log.textContent=(log.textContent+text).slice(-2600); log.scrollTop=log.scrollHeight; });
 function refresh(){
   const connected=link.connected();
+  stick.classList.toggle('live',armed);
+  $('level').disabled=!!active||testing;
+  if(!active)showDirection(-1);
   $('ble').disabled=connected||busy||!navigator.bluetooth;
   $('ready').disabled=!connected||busy||armed;
   for(const id of ['lock','disconnect','halt']) $(id).disabled=!connected;
@@ -78,6 +152,9 @@ function release(){
   clearTimeout(timer);
   active?.classList.remove('active');
   active=null; testing=false;
+  const id=pointer;pointer=null;
+  if(id!==null&&stick.hasPointerCapture(id))stick.releasePointerCapture(id);
+  showDirection(-1);
   link.stop().catch(error);
   refresh();
 }
@@ -96,6 +173,7 @@ $('ready').onclick=async()=>{
     if(id!==generation)return;
     await link.prepareDrive();
     armed=id===generation && link.motionReady() && !document.hidden;
+    if(armed)statusEl.textContent='已启用 · 从中心推杆，回中或松手停车。';
   }catch(e){error(e);}
   finally{busy=false; refresh();}
 };
